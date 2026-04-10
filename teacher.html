@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>달걀의 비밀 — 작가와의 만남</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:#fffdf8;padding:1.5rem 1rem;}
+#wrap{max-width:680px;margin:0 auto;}
+
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;}
+.header h1{font-size:18px;font-weight:600;color:#1a1a1a;}
+.live{font-size:12px;color:#888;margin-top:3px;display:flex;align-items:center;gap:5px;}
+.live-dot{width:7px;height:7px;background:#4CAF50;border-radius:50%;animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.hbtn{padding:7px 16px;font-size:13px;border:1.5px solid #e8e0d0;border-radius:10px;background:#fff;color:#555;cursor:pointer;}
+.hbtn:hover{background:#fffdf8;}
+
+.tabs{display:flex;border-bottom:1.5px solid #f0e8d8;margin-bottom:1.25rem;}
+.tab{padding:9px 22px;font-size:13px;color:#aaa;cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;transition:color 0.1s;}
+.tab.on{color:#D85A30;border-bottom-color:#D85A30;font-weight:600;}
+
+.count-badge{display:inline-block;background:#FAECE7;color:#993C1D;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;margin-left:6px;}
+
+/* 질문 목록 */
+.q-cards{display:flex;flex-direction:column;gap:8px;}
+.q-card{background:#fff;border:1px solid #f0e8d8;border-radius:12px;padding:11px 15px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.q-meta{font-size:11px;color:#bbb;margin-bottom:3px;}
+.q-text{font-size:14px;color:#1a1a1a;line-height:1.55;}
+.del-btn{background:none;border:none;font-size:18px;color:#ddd;cursor:pointer;flex-shrink:0;padding:0;line-height:1;}
+.del-btn:hover{color:#E24B4A;}
+.empty{text-align:center;padding:3rem 1rem;font-size:14px;color:#aaa;line-height:1.8;}
+
+/* 달걀판 */
+.tray-wrap{background:#6B4C0E;border-radius:24px;padding:1.5rem;}
+.tray{display:grid;gap:14px;}
+.egg{width:100%;aspect-ratio:0.75/1;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform 0.12s;}
+.egg:hover .eb{filter:brightness(1.12);}
+.egg:active{transform:scale(0.88);}
+.eb{position:absolute;inset:0;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;transition:background 0.3s;}
+.en{position:relative;z-index:1;font-size:13px;font-weight:600;color:#3C2A00;pointer-events:none;}
+.egg.cracked .eb{background:#C8B89A!important;}
+.egg.cracked .en{color:#aaa;}
+.egg.cracked{cursor:default;}
+.egg.cracked:hover .eb{filter:none;}
+
+/* 모달 */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:200;align-items:center;justify-content:center;padding:1.5rem;}
+.overlay.on{display:flex;}
+.modal{background:#fff;border-radius:20px;padding:2.5rem 2rem;max-width:360px;width:100%;text-align:center;}
+.mc{font-size:68px;animation:pop .45s ease;margin-bottom:14px;}
+@keyframes pop{0%{transform:scale(0.15);opacity:0;}70%{transform:scale(1.2);}100%{transform:scale(1);opacity:1;}}
+.m-meta{font-size:12px;color:#D85A30;font-weight:600;margin-bottom:8px;}
+.m-q{font-size:18px;font-weight:600;color:#1a1a1a;line-height:1.65;margin-bottom:2rem;}
+.m-close{padding:10px 36px;font-size:14px;border:1.5px solid #e8e0d0;border-radius:10px;background:#fffdf8;color:#555;cursor:pointer;}
+.m-close:hover{background:#f5ede0;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="header">
+    <div>
+      <h1>🥚 달걀의 비밀 — 작가와의 만남</h1>
+      <div class="live"><span class="live-dot"></span><span id="live-txt">불러오는 중...</span></div>
+    </div>
+    <button class="hbtn" onclick="load()">새로고침</button>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on" id="tab-list" onclick="switchTab('list')">
+      질문 목록 <span class="count-badge" id="cnt">0</span>
+    </div>
+    <div class="tab" id="tab-egg" onclick="switchTab('egg')">달걀판</div>
+  </div>
+
+  <div id="panel-list">
+    <div class="q-cards" id="q-list-el"></div>
+  </div>
+  <div id="panel-egg" style="display:none;">
+    <div class="tray-wrap">
+      <div class="tray" id="tray-el"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="mc">🐣</div>
+    <div class="m-meta" id="m-meta"></div>
+    <div class="m-q" id="m-q"></div>
+    <button class="m-close" onclick="closeModal()">닫기</button>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://zqtpzfmordspuyoutdbt.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_vRejuK3ydhM6ZuB3AwTftg_SYZqDUX8';
+const COLORS = ['#F5C87A','#F0A96B','#E8C06A','#EAB86E','#F2C172','#E6B262',
+                '#F7D080','#EDAA65','#F1BE6C','#E8B460','#F4C575','#EAB258',
+                '#FACF85','#EDB26A','#F0C070','#E9B565','#F3C278','#EAB055'];
+
+let questions = [];
+let cracked = new Set();
+
+async function load() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/questions?select=*&order=created_at.asc`, {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (!res.ok) throw new Error();
+    questions = await res.json();
+    document.getElementById('cnt').textContent = questions.length;
+    const now = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('live-txt').textContent = `마지막 업데이트 ${now} · 질문 ${questions.length}개`;
+    renderList();
+    renderTray();
+  } catch(e) {
+    document.getElementById('live-txt').textContent = '불러오기 실패 — 새로고침을 눌러주세요';
+  }
+}
+
+function renderList() {
+  const el = document.getElementById('q-list-el');
+  if (!questions.length) {
+    el.innerHTML = '<div class="empty">아직 질문이 없어요.<br>학생들이 질문을 제출하면 여기에 나타나요! 🥚</div>';
+    return;
+  }
+  el.innerHTML = questions.map((item, i) => `
+    <div class="q-card">
+      <div style="flex:1;">
+        <div class="q-meta">${item.name} · ${new Date(item.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</div>
+        <div class="q-text">${item.question}</div>
+      </div>
+      <button class="del-btn" onclick="delQ('${item.id}', ${i})" title="삭제">×</button>
+    </div>
+  `).join('');
+}
+
+async function delQ(id, i) {
+  if (!confirm('이 질문을 삭제할까요?')) return;
+  await fetch(`${SUPABASE_URL}/rest/v1/questions?id=eq.${id}`, {
+    method: 'DELETE',
+    headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+  });
+  questions.splice(i, 1);
+  document.getElementById('cnt').textContent = questions.length;
+  renderList();
+  renderTray();
+}
+
+function renderTray() {
+  const el = document.getElementById('tray-el');
+  const n = questions.length;
+  if (!n) {
+    el.innerHTML = '<p style="color:#e8d5a8;font-size:14px;text-align:center;padding:1rem;">질문을 모으면 달걀이 나타나요!</p>';
+    return;
+  }
+  const cols = n <= 3 ? n : n <= 8 ? 4 : n <= 15 ? 5 : 6;
+  el.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  el.innerHTML = questions.map((item, i) => {
+    const c = cracked.has(item.id);
+    return `<div class="egg${c?' cracked':''}" id="egg-${item.id}" onclick="crack('${item.id}', ${i})">
+      <div class="eb" style="background:${c ? '#C8B89A' : COLORS[i % COLORS.length]};"></div>
+      <span class="en">${i + 1}</span>
+    </div>`;
+  }).join('');
+}
+
+function crack(id, i) {
+  if (cracked.has(id)) return;
+  cracked.add(id);
+  const e = document.getElementById('egg-' + id);
+  if (e) { e.classList.add('cracked'); e.querySelector('.eb').style.background = '#C8B89A'; }
+  piyak();
+  document.getElementById('m-meta').textContent = questions[i].name + '의 질문';
+  document.getElementById('m-q').textContent = questions[i].question;
+  document.getElementById('modal').classList.add('on');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('on'); }
+
+function switchTab(t) {
+  document.getElementById('panel-list').style.display = t === 'list' ? 'block' : 'none';
+  document.getElementById('panel-egg').style.display = t === 'egg' ? 'block' : 'none';
+  document.getElementById('tab-list').classList.toggle('on', t === 'list');
+  document.getElementById('tab-egg').classList.toggle('on', t === 'egg');
+}
+
+function piyak() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [1200, 1450, 1200].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.22, ctx.currentTime + i * 0.1);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.13);
+      o.start(ctx.currentTime + i * 0.1); o.stop(ctx.currentTime + i * 0.1 + 0.15);
+    });
+  } catch(e) {}
+}
+
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
